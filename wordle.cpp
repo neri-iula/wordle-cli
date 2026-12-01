@@ -5,6 +5,8 @@
 
 const int words_size = 6;
 
+const char alphabet[26] = {'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z'};
+
 // official Wordle list of all 2315 words that will become the official wordle at some point, shuffled to prevent spoilers
 const int dictEN_size = 2315;
 const char dictionaryEN[dictEN_size][words_size] = {
@@ -3856,15 +3858,16 @@ const char dictionaryIT[dictIT_size][words_size] = {
 
 int dict_size;
 //char (*dictionary)[words_size] = new char[dict_size][words_size];
-char (*dictionary)[words_size] = nullptr;
+const char (*dictionary)[words_size] = nullptr;
 
 int language = -1; //EN is 0, IT is 1
 
 void printGAME();
 bool isVALID(std::string);
 void printGUESS(int colors[], std::string);
-void printLETTER(char letter, char brackets[]);
-void printWL(int WLtype, char word[], int guesses_num);
+void printLETTER(char letter, char brackets[], std::string ansi_color);
+void printWL(bool WLtype, char word[], int guesses_num);
+void printALPHABET(int alphabetVALUES[]);
 
 int main(){
 
@@ -3903,9 +3906,10 @@ int main(){
     }
  */
 
-    std::cout << "-------------------------------------------------------------\n"
-                 "Select language\n"
-                 "    / Selezionare la lingua" << "\n\n\n";
+    std::cout << "\033[0;97m-------------------------------------------------------------\n"
+              << "Select language\n"
+              << "    / Selezionare la lingua" << "\n\n\n\n\n"
+              << "-------------------------------------------------------------\033[1F";
 
     while(true){
 
@@ -3931,31 +3935,17 @@ int main(){
         case 0:
 
             dict_size = dictEN_size;
-            dictionary = new char[dict_size][words_size];
-
-            for(int i = 0; i < dict_size; i++){
-
-                strcpy(dictionary[i], dictionaryEN[i]);
-            }
-
+            dictionary = dictionaryEN;
             break;
 
         case 1:
 
             dict_size = dictIT_size;
-            dictionary = new char[dict_size][words_size];
-
-            for(int i = 0; i < dict_size; i++){
-
-                strcpy(dictionary[i], dictionaryIT[i]);
-            }
-
+            dictionary = dictionaryIT;
             break;
     }
 
     // for(int i = 0; i < dict_size; i++) std::cout << dictionary[i] << '\n'; // check dictionary
-
-    std::cout << "-------------------------------------------------------------\n";
 
     std::random_device rd;
     std::mt19937 gen(rd());
@@ -3969,8 +3959,11 @@ int main(){
 
     std::string guess;
 
+    int alphabetVALUES[26] = {0}; // 0 letter not in word, 1 letter in word but wrong spot, 2 letter in word and right spot
+
     char word[words_size];
     strcpy(word, dictionary[dist(gen)]);
+    // strcpy(word, "horse");
 
     // std::cout << "\033[1F";
 
@@ -4012,6 +4005,14 @@ int main(){
 
                 colors[i] = 2;
                 used[i] = true;
+
+                for(int k = 0; k < 26; k++){
+
+                    if(guess[i] == alphabet[k]){
+
+                        alphabetVALUES[k] = 2;
+                    }
+                }
             }
         }
 
@@ -4026,7 +4027,29 @@ int main(){
 
                     colors[i] = 1;
                     used[j] = true;
+                    for(int k = 0; k < 26; k++){
+
+                        if(guess[i] == alphabet[k] && alphabetVALUES[k] != 2){
+
+                            alphabetVALUES[k] = 1;
+                        }
+                    }
                     break;
+                }
+            }
+        }
+
+        // Third pass: grey letters
+        for(int i = 0; i < 5; i++){
+
+            if(0 == colors[i]){
+
+                for(int k = 0; k < 26; k++){
+
+                    if(guess[i] == alphabet[k] && alphabetVALUES[k] == 0){
+
+                        alphabetVALUES[k] = -1;
+                    }
                 }
             }
         }
@@ -4038,12 +4061,18 @@ int main(){
         
         std::cout << '\r'; */
 
-        std::cout << "\033[" << 8-k << "F" << "                   "; //cursor at 3395
+        std::cout << "\033[" << 11-k << "F" << "                   "; //cursor at 3395
         
         printGUESS(colors, guess);
         
-        std::cout << "\033[" << 7-k << "E" << "\033[2K"; //cursor at 3402 and CLEARS
+        std::cout << "\033[" << 10-k << "E" << "\033[2K"; //cursor at 3402 and CLEARS
+        
+        std::cout << "\033[4F";
 
+        printALPHABET(alphabetVALUES);
+
+        std::cout << "\033[2E";
+        
         int same = 0;
 
         for(int i = 0; i < 5; i++){
@@ -4053,21 +4082,21 @@ int main(){
 
         if(same == 5){
 
-            printWL(1, word, k+1);
+            printWL(true, word, k+1);
             goto END;
         }
     }
 
-    printWL(0, word, 6);
+    printWL(false, word, 6);
 
     END:
     
     switch(language){
         case 0:
-            std::cout << "Would you like to play again? \n";
+            std::cout << "Would you like to play again? \n\n";
             break;
         case 1:
-            std::cout << "Vuoi giocare di nuovo? \n";
+            std::cout << "Vuoi giocare di nuovo? \n\n";
             break;
     }
 
@@ -4089,6 +4118,8 @@ int main(){
         switch(play_again){
 
             case 'n': break;
+
+            case 'q': break;
 
             case 'y': goto START;
 
@@ -4113,10 +4144,10 @@ int main(){
     
     switch(language){
         case 0:
-            std::cout << "Bye!\n";
+            std::cout << "\033[2KBye!\n";
             break;
         case 1:
-            std::cout << "Ciao!\n";
+            std::cout << "\033[2KCiao!\n";
             break;
     }
     
@@ -4135,20 +4166,26 @@ void printGAME(){
                 << "           Get 6 chances to guess a 5-letter word\n"
                 << "*************************************************************\n\n"
 
+                << "You have 6 tries to guess a word.\n"
                 << "Each guess must be a valid 5-letter word.\n"
                 << "The brackets surrounding each letter will change to show how\n"
                 << "close your guess was to the word.\n\n"
 
                 << "[x]: letter not in the word\n"
-                << "(x): letter in the word, but in the wrong spot\n"
-                << "{x}: letter in the word, and in the right spot\n\n"
+                << "\033[0;93m(x)\033[0;97m: letter in the word, but in the wrong spot\n"
+                << "\033[0;92m{x}\033[0;97m: letter in the word, and in the right spot\n\n"
 
                 << "                   [ ] [ ] [ ] [ ] [ ]\n"
                 << "                   [ ] [ ] [ ] [ ] [ ]\n"
                 << "                   [ ] [ ] [ ] [ ] [ ]\n"
                 << "                   [ ] [ ] [ ] [ ] [ ]\n"
                 << "                   [ ] [ ] [ ] [ ] [ ]\n"
-                << "                   [ ] [ ] [ ] [ ] [ ]\n\n\n\n\n\033[3F";
+                << "                   [ ] [ ] [ ] [ ] [ ]\n\n"
+
+                << "                a b c d e f g h i j k l m \n"
+                << "                n o p q r s t u v w x y z \n"
+
+                << "\n\n\n\n\033[3F";
                 break;
         
         case 1: std::cout << '\n' 
@@ -4157,20 +4194,26 @@ void printGAME(){
                 << "     6 tentativi per indovinare una parola di 5 lettere\n"
                 << "*************************************************************\n\n"
 
+                << "Hai sei tentativi per indovinare una parola.\n"
                 << "Ogni tentativo deve essere una parola di 5 lettere valida.\n"
                 << "Le parentesi attorno ad ogni lettera cambieranno per mostrare\n"
                 << "quanto il tuo tentativo sia vicino alla parola da indovinare.\n\n"
 
                 << "[x]: lettera non presente nella parola\n"
-                << "(x): lettera presente nella parola, ma non nel posto giusto\n"
-                << "{x}: lettera presente nella parola, e nel posto giusto\n\n"
+                << "\033[0;93m(x)\033[0;97m: lettera presente nella parola, ma non nel posto giusto\n"
+                << "\033[0;92m{x}\033[0;97m: lettera presente nella parola, e nel posto giusto\n\n"
 
                 << "                   [ ] [ ] [ ] [ ] [ ]\n"
                 << "                   [ ] [ ] [ ] [ ] [ ]\n"
                 << "                   [ ] [ ] [ ] [ ] [ ]\n"
                 << "                   [ ] [ ] [ ] [ ] [ ]\n"
                 << "                   [ ] [ ] [ ] [ ] [ ]\n"
-                << "                   [ ] [ ] [ ] [ ] [ ]\n\n\n\n\n\033[3F";
+                << "                   [ ] [ ] [ ] [ ] [ ]\n\n"
+
+                << "                a b c d e f g h i j k l m \n"
+                << "                n o p q r s t u v w x y z \n"
+
+                << "\n\n\n\n\033[3F";
                 break;
     }
 }
@@ -4251,6 +4294,7 @@ bool isVALID(std::string guess){
 void printGUESS(int colors[], std::string guess){
 
     char brackets[2] = {0};
+    std::string ansi_color = "\033[0;97m";
 
     for(int i = 0; i < 5; i++){
 
@@ -4259,6 +4303,7 @@ void printGUESS(int colors[], std::string guess){
             // char brackets[3] = "[]";
             brackets[0] = '[';
             brackets[1] = ']';
+            ansi_color = "\033[0;97m";
         }
 
         else if(colors[i] == 1){
@@ -4266,6 +4311,7 @@ void printGUESS(int colors[], std::string guess){
             // char brackets[3] = "()";
             brackets[0] = '(';
             brackets[1] = ')';
+            ansi_color = "\033[0;93m";
         }
 
         else if(colors[i] == 2){
@@ -4273,18 +4319,23 @@ void printGUESS(int colors[], std::string guess){
             // char brackets[3] = "{}";
             brackets[0] = '{';
             brackets[1] = '}';
+            ansi_color = "\033[0;92m";
         }
 
-        printLETTER(guess[i], brackets);
+        printLETTER(guess[i], brackets, ansi_color);
     }
 }
 
-void printLETTER(char letter, char brackets[]){
+void printLETTER(char letter, char brackets[], std::string ansi_color){
     
+    std::cout << ansi_color;
+
     std::cout << brackets[0] << letter << brackets[1] << ' ';
+
+    std::cout << "\033[0;97m";
 }
 
-void printWL(int WLtype, char word[], int guesses_num){
+void printWL(bool WLtype, char word[], int guesses_num){
 
     char ENguess_es[8] = "guesses";
     char ITguess_es[10] = "tentativi";
@@ -4300,31 +4351,60 @@ void printWL(int WLtype, char word[], int guesses_num){
 
     switch(WLtype){
 
-        case 0:
+        case false:
             switch(language){
                 case 0:
-                    std::cout << "YOU LOSE!\n"
-                              << "The word was: "<< word << '\n';
+                    std::cout << "                        YOU LOSE!\n"
+                              << "                   The word was: \033[4;37m"<< word << "\033[0;97m\n\n";
                     break;
                 case 1:
-                    std::cout << "HAI PERSO!\n"
-                              << "La parola era: "<< word << '\n';
+                    std::cout << "                        HAI PERSO!\n"
+                              << "                  La parola era: \033[4;37m"<< word << "\033[0;97m\n\n";
                     break;
             }
             break;
 
-        case 1:
+        case true:
             switch(language){
                 case 0:
-                    std::cout << "YOU WIN!\n"
-                              << "Guessed the word in: "<< guesses_num << ' ' << ENguess_es << '\n';
+                    std::cout << "                          YOU WIN!\n"
+                              << "               Guessed the word in: "<< guesses_num << ' ' << ENguess_es << "\n\n";
                     break;
                 case 1:
-                    std::cout << "HAI VINTO!\n"
-                              << "Parola indovinata in: "<< guesses_num << ' ' << ITguess_es << '\n';
+                    std::cout << "                         HAI VINTO!\n"
+                              << "               Parola indovinata in: "<< guesses_num << ' ' << ITguess_es << "\n\n";
                     break;
             }
             break;
+    }
+}
+
+void printALPHABET(int alphabetVALUES[]){
+
+    for(int i = 0; i < 26; i++){
+
+        if(i == 0 || i == 13){
+            std::cout << "\n                ";
+        }
+        
+        switch(alphabetVALUES[i]){
+
+            case 0:
+                std::cout << "\033[0;97m" << alphabet[i] << "\033[0;97m ";
+                break;
+
+            case 1:
+                std::cout << "\033[1;93m" << alphabet[i] << "\033[0;97m ";
+                break;
+
+            case 2:
+                std::cout << "\033[1;92m" << alphabet[i] << "\033[0;97m ";
+                break;
+
+            case -1:
+                std::cout << "\033[90m" << alphabet[i] << "\033[0;97m ";
+                break;
+        }
     }
 }
 
