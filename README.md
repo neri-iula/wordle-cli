@@ -6,6 +6,7 @@ Unlike the original game, this version uses different types of brackets, alongsi
 
 ## Screenshots
 
+![Language Selection screenshot](screenshots/language_selection.png)
 ![Gameplay screenshot](screenshots/gameplay.png)
 
 ## Features
