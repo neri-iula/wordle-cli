@@ -4150,9 +4150,6 @@ int main(){
             std::cout << "\033[2KCiao!\n";
             break;
     }
-    
-    delete[] dictionary;
-    dictionary = NULL;
 
     return 0;
 }
